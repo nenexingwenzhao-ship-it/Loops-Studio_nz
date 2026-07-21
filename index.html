@@ -1,0 +1,1052 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Loop Studio · Orchestra Arranger</title>
+<style>
+/* ============================================================
+   RESET & BASE
+   ============================================================ */
+*, *::before, *::after { box-sizing:border-box; margin:0; padding:0; }
+
+:root {
+  --bg-deep:   #191629;
+  --bg-mid:    #1e1b33;
+  --bg-light:  #25203b;
+  --bg-card:   #231f3a;
+  --bg-card-hover: #2c2748;
+  --text:      #e0dce8;
+  --text-dim:  #8a85a0;
+  --text-faint:#5c5775;
+  --gold:      #c9a87c;
+  --gold-bright:#e8cc8a;
+  --glow:      rgba(200,160,110,0.35);
+  --drums:     #f97316;
+  --melody:    #a78bfa;
+  --sfx:       #34d399;
+  --danger:    #f87171;
+  --radius-sm: 12px;
+  --radius-md: 18px;
+  --radius-lg: 24px;
+  --radius-xl: 32px;
+  --ease:      0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  --font:      'Inter','PingFang SC','Microsoft YaHei','Segoe UI',sans-serif;
+}
+
+html, body {
+  height:100%; width:100%; overflow:hidden;
+  font-family:var(--font);
+  background:var(--bg-deep);
+  color:var(--text);
+  user-select:none; -webkit-user-select:none;
+}
+
+/* ============================================================
+   APP SHELL
+   ============================================================ */
+#app {
+  display:flex; flex-direction:column;
+  height:100vh; width:100vw;
+  background:linear-gradient(180deg, var(--bg-deep) 0%, #1d1a2f 40%, var(--bg-light) 100%);
+  position:relative;
+}
+
+/* ============================================================
+   TOP CONTROL BAR — unified rounded pill
+   ============================================================ */
+#controlBar {
+  position:absolute; top:16px; left:50%; transform:translateX(-50%);
+  z-index:300;
+  display:flex; align-items:center; gap:10px;
+  padding:8px 20px;
+  background:rgba(30,27,51,0.85);
+  backdrop-filter:blur(16px);
+  border-radius:var(--radius-xl);
+  box-shadow:0 4px 32px rgba(0,0,0,0.4);
+}
+#controlBar .brand {
+  font-size:16px; font-weight:700; letter-spacing:0.5px;
+  background:linear-gradient(135deg, var(--gold-bright), var(--gold));
+  -webkit-background-clip:text; -webkit-text-fill-color:transparent;
+  margin-right:8px; white-space:nowrap;
+}
+.ctrl-btn {
+  height:32px; padding:0 14px; border-radius:20px;
+  border:none; cursor:pointer;
+  font-size:12px; font-family:var(--font); font-weight:500;
+  color:var(--text-dim);
+  background:rgba(255,255,255,0.05);
+  display:flex; align-items:center; gap:5px;
+  transition:all var(--ease);
+  white-space:nowrap; letter-spacing:0.3px;
+}
+.ctrl-btn:hover { background:rgba(255,255,255,0.1); color:var(--text); }
+.ctrl-btn:active { transform:scale(0.95); }
+.ctrl-btn .icon { font-size:13px; }
+.ctrl-btn.play  { color:#86efac; background:rgba(134,239,172,0.1); }
+.ctrl-btn.play:hover  { background:rgba(134,239,172,0.2); }
+.ctrl-btn.pause { color:#fbbf24; background:rgba(251,191,36,0.1); }
+.ctrl-btn.pause:hover { background:rgba(251,191,36,0.2); }
+.ctrl-btn.clear { color:var(--danger); background:rgba(248,113,113,0.1); }
+.ctrl-btn.clear:hover { background:rgba(248,113,113,0.2); }
+.ctrl-btn.record { color:#f9a8d4; background:rgba(249,168,212,0.1); }
+.ctrl-btn.record:hover { background:rgba(249,168,212,0.2); }
+.ctrl-btn.recording {
+  animation:pulse-rec 1.2s infinite;
+  color:#ff6b6b; background:rgba(255,107,107,0.2);
+}
+@keyframes pulse-rec { 0%,100%{box-shadow:0 0 0 0 rgba(255,107,107,0.35)} 50%{box-shadow:0 0 0 10px rgba(255,107,107,0)} }
+
+/* Preset tags */
+.preset-group { display:flex; gap:5px; }
+.preset-btn {
+  height:26px; padding:0 12px; border-radius:13px;
+  border:none; cursor:pointer;
+  font-size:10.5px; font-family:var(--font);
+  background:rgba(255,255,255,0.05); color:var(--text-dim);
+  transition:all var(--ease); letter-spacing:0.3px;
+}
+.preset-btn:hover { background:rgba(255,255,255,0.12); color:var(--text); }
+
+/* ============================================================
+   STAGE — single horizontal perspective line
+   ============================================================ */
+#stage {
+  flex:1 1 auto;
+  display:flex; align-items:center; justify-content:center;
+  gap:0;
+  position:relative; overflow:hidden;
+  max-width:100vw;
+  padding:6px 0 4vh;
+  /* Dark purple gradient background */
+  background:linear-gradient(180deg, #191629 0%, #1d1a30 25%, #221e38 55%, #25203b 100%);
+}
+
+/* Subtle ambient particles */
+#stage::before {
+  content:''; position:absolute; inset:0; pointer-events:none; z-index:0;
+  background:
+    radial-gradient(1px 1px at 12% 40%, rgba(255,255,255,0.14), transparent),
+    radial-gradient(1px 1px at 35% 25%, rgba(255,255,255,0.1), transparent),
+    radial-gradient(1.5px 1.5px at 55% 50%, rgba(255,255,255,0.08), transparent),
+    radial-gradient(1px 1px at 70% 30%, rgba(255,255,255,0.11), transparent),
+    radial-gradient(1px 1px at 88% 45%, rgba(255,255,255,0.13), transparent),
+    radial-gradient(1.5px 1.5px at 20% 60%, rgba(255,255,255,0.07), transparent),
+    radial-gradient(1px 1px at 45% 15%, rgba(255,255,255,0.1), transparent),
+    radial-gradient(1px 1px at 78% 55%, rgba(255,255,255,0.09), transparent);
+}
+
+/* Subtle floor glow — a single soft ellipse along the baseline */
+#stage::after {
+  content:''; position:absolute;
+  bottom:5vh; left:8%; right:8%; height:3vh;
+  background:radial-gradient(ellipse 80% 100% at 50% 100%, rgba(180,150,120,0.06) 0%, transparent 70%);
+  pointer-events:none; z-index:0;
+}
+
+/* ---- Character slot ---- */
+.char-slot {
+  position:relative;
+  display:flex; flex-direction:column; align-items:center;
+  flex-shrink:0;
+  transition:transform var(--ease), filter var(--ease);
+  cursor:default;
+  margin:0 8px;
+}
+.char-slot .img-wrap {
+  position:relative;
+  display:flex; align-items:flex-end; justify-content:center;
+  transition:transform var(--ease), filter var(--ease);
+}
+.char-slot .img-wrap img {
+  display:block; width:auto;
+  filter:drop-shadow(0 8px 28px rgba(0,0,0,0.5));
+  transition:filter var(--ease), transform var(--ease);
+  background:transparent;
+  -webkit-user-drag:none;
+}
+.char-slot .char-name {
+  font-size:10.5px; color:var(--text-faint); letter-spacing:0.7px;
+  margin-top:6px; transition:color var(--ease);
+}
+
+/* ---- All images identical size, depth via z-index overlap only ---- */
+.char-slot .img-wrap img { height:32vh; }
+
+/* Atmospheric fade: farther back = slightly dimmer */
+.char-slot.pos-center     .img-wrap { opacity:0.78; }
+.char-slot.pos-inner      .img-wrap { opacity:0.90; }
+.char-slot.pos-edge       .img-wrap { opacity:1.0; }
+
+/* z-index stacking: edges in front → inner → center behind */
+.char-slot.pos-center     { z-index:2; }
+.char-slot.pos-inner      { z-index:5; }
+.char-slot.pos-edge       { z-index:9; }
+
+/* No overlap — characters separated with even spacing */
+.char-slot { margin:0 6px; }
+
+/* ---- Drop zone highlight ---- */
+.char-slot .drop-indicator {
+  position:absolute; inset:-12px -8px;
+  border-radius:var(--radius-xl);
+  pointer-events:none;
+  transition:all var(--ease);
+  opacity:0;
+}
+.char-slot.drag-over .drop-indicator {
+  opacity:1;
+  box-shadow:inset 0 0 70px rgba(200,160,110,0.12);
+  background:rgba(200,160,110,0.04);
+}
+.char-slot.drag-over .img-wrap { transform:scale(1.05); }
+.char-slot.drag-over .char-name { color:var(--gold-bright); }
+
+/* ---- Sound badge ---- */
+.sound-badge {
+  position:absolute; top:-2px; right:-2px;
+  width:30px; height:30px; border-radius:50%;
+  background:var(--bg-card);
+  display:none; align-items:center; justify-content:center;
+  font-size:14px; z-index:30;
+  box-shadow:0 2px 12px rgba(0,0,0,0.5);
+  cursor:grab;
+  transition:all var(--ease);
+}
+.sound-badge.visible { display:flex; }
+.sound-badge:hover { transform:scale(1.22); }
+.sound-badge.high { box-shadow:0 0 12px rgba(167,139,250,0.4); }
+.sound-badge.med  { box-shadow:0 0 12px rgba(249,115,22,0.4); }
+.sound-badge.low  { box-shadow:0 0 12px rgba(52,211,153,0.4); }
+
+/* ---- Playing state: breathing glow beneath feet ---- */
+.char-slot.playing .img-wrap::after {
+  content:'';
+  position:absolute; bottom:-6px; left:50%; transform:translateX(-50%);
+  width:60%; height:10px; border-radius:50%;
+  background:radial-gradient(ellipse, var(--glow) 0%, transparent 70%);
+  animation:glow-breathe 0.7s ease-in-out infinite alternate;
+}
+.char-slot.playing .img-wrap img {
+  filter:drop-shadow(0 8px 28px rgba(0,0,0,0.5)) drop-shadow(0 0 20px rgba(200,160,110,0.45));
+}
+.char-slot.playing .char-name { color:var(--gold-bright); }
+.char-slot.playing .sound-badge { animation:badge-breathe 0.7s ease-in-out infinite alternate; }
+
+@keyframes glow-breathe {
+  0% { opacity:0.35; transform:translateX(-50%) scaleX(0.7); }
+  100% { opacity:1; transform:translateX(-50%) scaleX(1.2); }
+}
+@keyframes badge-breathe {
+  0% { box-shadow:0 0 6px currentColor; }
+  100% { box-shadow:0 0 20px currentColor, 0 0 32px currentColor; }
+}
+
+/* ============================================================
+   BOTTOM PANEL
+   ============================================================ */
+#soundPanel {
+  flex:0 0 165px;
+  display:flex; flex-direction:column;
+  background:linear-gradient(180deg, rgba(25,22,41,0.95) 0%, rgba(20,18,35,0.98) 100%);
+  backdrop-filter:blur(12px);
+  z-index:200;
+  padding:6px 0 0;
+}
+.panel-tabs {
+  display:flex; gap:6px; padding:0 24px 8px;
+}
+.panel-tab {
+  padding:7px 18px; border-radius:20px;
+  border:none; cursor:pointer;
+  font-size:12.5px; font-weight:600; font-family:var(--font);
+  background:rgba(255,255,255,0.04); color:var(--text-faint);
+  transition:all var(--ease); letter-spacing:0.3px;
+}
+.panel-tab:hover { color:var(--text-dim); background:rgba(255,255,255,0.07); }
+.panel-tab.active { color:#fff; background:rgba(255,255,255,0.1); }
+.panel-tab.high.active { color:var(--melody); background:rgba(167,139,250,0.12); }
+.panel-tab.med.active  { color:var(--drums); background:rgba(249,115,22,0.12); }
+.panel-tab.low.active  { color:var(--sfx); background:rgba(52,211,153,0.12); }
+
+.panel-hint {
+  text-align:center; font-size:11px; color:var(--text-faint);
+  padding:0 24px 4px; letter-spacing:0.4px;
+}
+.sound-cards-scroll {
+  flex:1; overflow-x:auto; overflow-y:hidden;
+  display:flex; align-items:center; gap:14px;
+  padding:4px 24px 14px;
+  scrollbar-width:thin; scrollbar-color:rgba(255,255,255,0.06) transparent;
+}
+.sound-cards-scroll::-webkit-scrollbar { height:3px; }
+.sound-cards-scroll::-webkit-scrollbar-track { background:transparent; }
+.sound-cards-scroll::-webkit-scrollbar-thumb { background:rgba(255,255,255,0.06); border-radius:2px; }
+
+.sound-card {
+  flex:0 0 auto;
+  width:96px; height:110px;
+  border-radius:var(--radius-md);
+  background:var(--bg-card);
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  gap:8px; cursor:grab;
+  transition:all var(--ease);
+  position:relative;
+}
+.sound-card:hover {
+  transform:translateY(-5px);
+  background:var(--bg-card-hover);
+  box-shadow:0 12px 32px rgba(0,0,0,0.45);
+}
+.sound-card:active { cursor:grabbing; transform:scale(0.94); }
+.sound-card.dragging { opacity:0.4; transform:scale(0.88); }
+.sound-card .card-icon { font-size:28px; line-height:1; }
+.sound-card .card-name { font-size:10.5px; color:var(--text-dim); text-align:center; line-height:1.3; letter-spacing:0.2px; }
+.sound-card.high { box-shadow:inset 0 -3px 0 0 var(--melody); }
+.sound-card.med  { box-shadow:inset 0 -3px 0 0 var(--drums); }
+.sound-card.low  { box-shadow:inset 0 -3px 0 0 var(--sfx); }
+.sound-card.assigned {
+  opacity:0.3; pointer-events:none;
+  box-shadow:none; background:rgba(255,255,255,0.02);
+}
+
+/* ============================================================
+   TOAST
+   ============================================================ */
+#toast {
+  position:fixed; top:80px; left:50%; transform:translateX(-50%);
+  padding:8px 22px; border-radius:20px;
+  background:rgba(30,27,51,0.92); backdrop-filter:blur(8px);
+  color:var(--text); font-size:12.5px; z-index:9999; pointer-events:none;
+  opacity:0; transition:opacity 0.3s ease;
+  letter-spacing:0.3px;
+}
+#toast.show { opacity:1; }
+#toast.warn { background:rgba(80,30,30,0.92); }
+
+/* ============================================================
+   SPLASH / LANDING PAGE
+   ============================================================ */
+#splash {
+  position:fixed; inset:0; z-index:9999;
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  background:linear-gradient(180deg, #191629 0%, #1d1a30 40%, #25203b 100%);
+  transition:opacity 0.5s ease, visibility 0.5s ease;
+}
+#splash.hidden { opacity:0; visibility:hidden; pointer-events:none; }
+
+#splash .splash-content {
+  max-width:560px; padding:0 32px; text-align:center;
+}
+#splash .splash-logo {
+  font-size:36px; font-weight:700; letter-spacing:1px;
+  background:linear-gradient(135deg, var(--gold-bright), var(--gold));
+  -webkit-background-clip:text; -webkit-text-fill-color:transparent;
+  margin-bottom:8px;
+}
+#splash .splash-subtitle {
+  font-size:13px; color:var(--text-faint); letter-spacing:2px;
+  margin-bottom:36px; text-transform:uppercase;
+}
+#splash .splash-desc {
+  font-size:14px; color:var(--text-dim); line-height:1.8;
+  margin-bottom:28px; text-align:left;
+}
+#splash .splash-desc ol {
+  list-style:none; padding:0;
+}
+#splash .splash-desc ol li {
+  position:relative; padding:6px 0 6px 28px;
+  font-size:13.5px; color:var(--text);
+}
+#splash .splash-desc ol li::before {
+  content:attr(data-n);
+  position:absolute; left:0; top:6px;
+  width:20px; height:20px; border-radius:50%;
+  background:rgba(167,139,250,0.15); color:var(--melody);
+  font-size:11px; font-weight:700; display:flex; align-items:center; justify-content:center;
+}
+#splash .splash-tip {
+  font-size:12px; color:var(--text-faint); line-height:1.7;
+  padding:16px 20px; border-radius:var(--radius-md);
+  background:rgba(200,160,110,0.05);
+  margin-bottom:36px; text-align:left;
+}
+#splash .splash-start {
+  padding:14px 48px; border-radius:28px;
+  border:none; cursor:pointer;
+  font-size:16px; font-weight:600; font-family:var(--font);
+  letter-spacing:0.5px;
+  background:linear-gradient(135deg, rgba(200,160,110,0.2), rgba(200,160,110,0.08));
+  color:var(--gold-bright);
+  transition:all var(--ease);
+  box-shadow:0 0 32px rgba(200,160,110,0.08);
+}
+#splash .splash-start:hover {
+  transform:scale(1.04);
+  background:linear-gradient(135deg, rgba(200,160,110,0.3), rgba(200,160,110,0.12));
+  box-shadow:0 0 48px rgba(200,160,110,0.18);
+}
+
+/* ============================================================
+   RESPONSIVE
+   ============================================================ */
+@media (max-width:768px) {
+  #controlBar {
+    padding:6px 12px; gap:5px; border-radius:var(--radius-md);
+  }
+  .ctrl-btn { height:26px; padding:0 8px; font-size:10px; }
+  #soundPanel { flex:0 0 130px; }
+  .sound-card { width:76px; height:90px; }
+  .sound-card .card-icon { font-size:22px; }
+  .char-slot .img-wrap img { height:20vh; }
+  .char-slot { margin:0 3px; }
+  .char-slot { margin:0 3px; }
+}
+</style>
+</head>
+<body>
+
+<!-- ====================================================
+     SPLASH / LANDING PAGE
+     ==================================================== -->
+<div id="splash">
+  <div class="splash-content">
+    <div class="splash-logo">Loop Studio</div>
+    <div class="splash-subtitle">String Ensemble · Loop Arranger</div>
+
+    <div class="splash-desc">
+      <p>No sheet music. No metronome. No staff you need to decipher.<br>
+      Just five performers standing quietly on stage, waiting for you to hand them a phrase.</p>
+      <p style="margin-top:16px;">Pick up a melody from below, drop it onto them&nbsp;&mdash;&nbsp;<br>
+      the violins sing up high, the viola and cello hold the middle, the bass lays the foundation down low.<br>
+      Three registers, each on its own&nbsp;&mdash;&nbsp;no matter how you combine them, it never sounds harsh.</p>
+      <p style="margin-top:16px;">You don&rsquo;t need to know how to arrange. You just listen, then decide: who stays, who swaps out, who speaks first.</p>
+      <p style="margin-top:16px;color:var(--gold);">When you&rsquo;re ready, hit play&nbsp;&mdash;&nbsp;the entire ensemble wakes at once, looping on and on, until you tell them to stop.</p>
+    </div>
+
+    <div class="splash-tip">
+      💡 <strong style="color:var(--gold);">Tip:</strong> For the cleanest mix, enable only 3–4 tracks at a time. Too many overlapping layers creates a crowded, noisy texture. A few well-chosen combinations produce the warmest, most harmonious string arrangements.
+    </div>
+
+    <button class="splash-start" id="btnStart">Enter</button>
+  </div>
+</div>
+
+<div id="app">
+  <!-- ====================================================
+       TOP CONTROL BAR — unified rounded pill
+       ==================================================== -->
+  <div id="controlBar">
+    <span class="brand">Loop Studio</span>
+
+    <button class="ctrl-btn play" id="btnPlay" title="Play">
+      <span class="icon">▶</span> Play
+    </button>
+    <button class="ctrl-btn pause" id="btnPause" title="Pause">
+      <span class="icon">⏸</span> Pause
+    </button>
+    <button class="ctrl-btn clear" id="btnClear" title="Clear All">
+      <span class="icon">↺</span> Clear
+    </button>
+
+    <button class="ctrl-btn record" id="btnRecord" title="Record & Export">
+      <span class="icon">⏺</span> Record
+    </button>
+
+  </div>
+
+  <!-- ====================================================
+       STAGE — single horizontal line, single-point perspective
+       Left edge → center ← right edge  (near → far → near)
+       ==================================================== -->
+  <div id="stage">
+
+    <!-- Violin 1 (far left, largest) -->
+    <div class="char-slot pos-edge" data-slot="violin1" data-accepts="high">
+      <div class="img-wrap">
+        <img src="actors/violin1.png" alt="Violin 1">
+        <div class="sound-badge" data-slot="violin1" draggable="true"></div>
+      </div>
+      <div class="drop-indicator"></div>
+      <span class="char-name">Violin 1</span>
+    </div>
+
+    <!-- Violin 2 (left inner) — next to Violin 1 -->
+    <div class="char-slot pos-inner" data-slot="violin2" data-accepts="high">
+      <div class="img-wrap">
+        <img src="actors/violin2.png" alt="Violin 2">
+        <div class="sound-badge" data-slot="violin2" draggable="true"></div>
+      </div>
+      <div class="drop-indicator"></div>
+      <span class="char-name">Violin 2</span>
+    </div>
+
+    <!-- Viola (center) -->
+    <div class="char-slot pos-center" data-slot="viola" data-accepts="med">
+      <div class="img-wrap">
+        <img src="actors/viola.png" alt="Viola">
+        <div class="sound-badge" data-slot="viola" draggable="true"></div>
+      </div>
+      <div class="drop-indicator"></div>
+      <span class="char-name">Viola</span>
+    </div>
+
+    <!-- Cello (right inner) -->
+    <div class="char-slot pos-inner" data-slot="cello" data-accepts="med">
+      <div class="img-wrap">
+        <img src="actors/cello.png" alt="Cello">
+        <div class="sound-badge" data-slot="cello" draggable="true"></div>
+      </div>
+      <div class="drop-indicator"></div>
+      <span class="char-name">Cello</span>
+    </div>
+
+    <!-- Bass (far right, largest) -->
+    <div class="char-slot pos-edge" data-slot="bass" data-accepts="low">
+      <div class="img-wrap">
+        <img src="actors/base.png" alt="Bass">
+        <div class="sound-badge" data-slot="bass" draggable="true"></div>
+      </div>
+      <div class="drop-indicator"></div>
+      <span class="char-name">Bass</span>
+    </div>
+
+  </div>
+
+  <!-- ====================================================
+       BOTTOM SOUND PANEL
+       ==================================================== -->
+  <div id="soundPanel">
+    <div class="panel-tabs">
+      <button class="panel-tab high active" data-tab="high">🎻 High</button>
+      <button class="panel-tab med" data-tab="med">🎵 Med</button>
+      <button class="panel-tab low" data-tab="low">🎶 Low</button>
+    </div>
+    <div class="panel-hint">Drag a phrase from below onto a performer</div>
+    <div class="sound-cards-scroll" id="soundCardsContainer"></div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div id="toast"></div>
+
+<script>
+/* ============================================================
+   SOUND LIBRARY
+   ============================================================ */
+const soundLibrary = {
+  high: [
+    { id:'h1',  name:'High 1',  icon:'🎻', file:'high/high1.mp3' },
+    { id:'h2',  name:'High 2',  icon:'🎻', file:'high/high2.mp3' },
+    { id:'h3',  name:'High 3',  icon:'🎻', file:'high/high3.mp3' },
+    { id:'h4',  name:'High 4',  icon:'🎻', file:'high/high4.mp3' },
+    { id:'h5',  name:'High 5',  icon:'🎻', file:'high/high5.mp3' },
+    { id:'h6',  name:'High 6',  icon:'🎻', file:'high/high6.mp3' },
+    { id:'h7',  name:'High 7',  icon:'🎻', file:'high/high7.mp3' },
+    { id:'h8',  name:'High 8',  icon:'🎻', file:'high/high8.mp3' },
+    { id:'h9',  name:'High 9',  icon:'🎻', file:'high/high9.mp3' },
+    { id:'h10', name:'High 10', icon:'🎻', file:'high/high10.mp3' },
+    { id:'h11', name:'High 11', icon:'🎻', file:'high/high11.mp3' },
+    { id:'h12', name:'High 12', icon:'🎻', file:'high/high12.mp3' },
+  ],
+  med: [
+    { id:'m1', name:'Med 1', icon:'🎵', file:'med/medium1.mp3' },
+    { id:'m3', name:'Med 3', icon:'🎵', file:'med/medium3.mp3' },
+    { id:'m4', name:'Med 4', icon:'🎵', file:'med/medium4.mp3' },
+    { id:'m5', name:'Med 5', icon:'🎵', file:'med/medium5.mp3' },
+    { id:'m6', name:'Med 6', icon:'🎵', file:'med/medium6.mp3' },
+    { id:'m7', name:'Med 7', icon:'🎵', file:'med/medium7.mp3' },
+    { id:'m8', name:'Med 8', icon:'🎵', file:'med/medium8.mp3' },
+    { id:'m9', name:'Med 9', icon:'🎵', file:'med/medium9.mp3' },
+  ],
+  low: [
+    { id:'l1', name:'Low 1', icon:'🎶', file:'low/low1.mp3' },
+    { id:'l2', name:'Low 2', icon:'🎶', file:'low/low2.mp3' },
+    { id:'l3', name:'Low 3', icon:'🎶', file:'low/low3.mp3' },
+  ]
+};
+
+/* ============================================================
+   STAGE SLOTS — single horizontal line, left→right
+   ============================================================ */
+const stageSlots = [
+  { id:'violin1', pos:'pos-edge',    name:'Violin 1', accepts:['high'] },
+  { id:'violin2', pos:'pos-inner',   name:'Violin 2', accepts:['high'] },
+  { id:'viola',   pos:'pos-center',  name:'Viola',    accepts:['med'] },
+  { id:'cello',   pos:'pos-inner',   name:'Cello',    accepts:['med'] },
+  { id:'bass',    pos:'pos-edge',    name:'Bass',     accepts:['low'] },
+];
+
+/* ============================================================
+   PRESETS
+   ============================================================ */
+const presets = {
+  classical: {
+    violin1:'h1', violin2:'h4', viola:'m1', cello:'m5', bass:'l1'
+  },
+  dramatic: {
+    violin1:'h7', violin2:'h9', viola:'m6', cello:'m8', bass:'l2'
+  },
+  gentle: {
+    violin1:'h3', violin2:'h6', viola:'m4', cello:'m7', bass:'l1'
+  },
+  energetic: {
+    violin1:'h10', violin2:'h12', viola:'m9', cello:'m3', bass:'l3'
+  },
+};
+
+/* ============================================================
+   STATE
+   ============================================================ */
+const state = {
+  isPlaying: false,
+  isRecording: false,
+  activeTab: 'high',
+  assignments: {},
+};
+stageSlots.forEach(s => { state.assignments[s.id] = null; });
+
+/* ============================================================
+   DOM REFS
+   ============================================================ */
+const $ = (sel, ctx=document) => ctx.querySelector(sel);
+const $$ = (sel, ctx=document) => [...ctx.querySelectorAll(sel)];
+
+const dom = {
+  btnPlay:    $('#btnPlay'),
+  btnPause:   $('#btnPause'),
+  btnClear:   $('#btnClear'),
+  btnRecord:  $('#btnRecord'),
+  cardsContainer: $('#soundCardsContainer'),
+  stage:      $('#stage'),
+  toast:      $('#toast'),
+};
+
+/* ============================================================
+   AUDIO ENGINE — HTML5 Audio for local file compatibility
+   ============================================================ */
+let audioCtx = null;
+const audioElements = {};       // soundId → HTMLAudioElement
+const activeAudios = {};        // slotId → HTMLAudioElement
+let preloadDone = false;
+
+function getAudioContext() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  return audioCtx;
+}
+/** Preload all audio files via Audio elements (works on file://) */
+function preloadAllAudio() {
+  const BASE = 'audio/';
+  let count = 0;
+  for (const cat of ['high','med','low']) {
+    for (const s of soundLibrary[cat]) {
+      const audio = new Audio(BASE + s.file);
+      audio.loop = true;
+      audio.preload = 'auto';
+      audio.load();
+      audioElements[s.id] = audio;
+      count++;
+    }
+  }
+  preloadDone = true;
+  console.log('Audio preload initiated —', count, 'tracks');
+}
+
+/** Start a looped sound on a slot */
+function playSoundForSlot(slotId) {
+  const sound = state.assignments[slotId];
+  if (!sound) return;
+  const audio = audioElements[sound.id];
+  if (!audio) { console.warn('No audio element for', sound.id); return; }
+
+  // Stop if already playing on this slot
+  stopSoundForSlot(slotId);
+
+  // Reset to start and play
+  audio.currentTime = 0;
+  const promise = audio.play();
+  if (promise) promise.catch(e => console.warn('Audio play blocked:', e));
+  activeAudios[slotId] = audio;
+}
+
+/** Stop a single slot's audio */
+function stopSoundForSlot(slotId) {
+  const audio = activeAudios[slotId];
+  if (!audio) return;
+  audio.pause();
+  audio.currentTime = 0;
+  delete activeAudios[slotId];
+}
+
+/** Stop all playing audio */
+function stopAllSounds() {
+  Object.keys(activeAudios).forEach(slotId => stopSoundForSlot(slotId));
+}
+
+/* ============================================================
+   PLAYBACK CONTROLS
+   ============================================================ */
+function play() {
+  if (state.isPlaying) return;
+  const ctx = getAudioContext();
+  if (ctx.state === 'suspended') ctx.resume();
+  state.isPlaying = true;
+  stageSlots.forEach(s => { if (state.assignments[s.id]) playSoundForSlot(s.id); });
+  updatePlayingVisuals();
+  showToast('▶ Playing');
+}
+function pause() {
+  if (!state.isPlaying) return;
+  state.isPlaying = false;
+  stopAllSounds();
+  $$('.char-slot.playing').forEach(el => el.classList.remove('playing'));
+  showToast('⏸ Paused');
+}
+function updatePlayingVisuals() {
+  stageSlots.filter(s => state.assignments[s.id]).forEach(s => {
+    const el = $(`.char-slot[data-slot="${s.id}"]`);
+    if (el) el.classList.add('playing');
+  });
+}
+function clearAll() {
+  if (!Object.values(state.assignments).some(Boolean)) return;
+  if (state.isPlaying) pause();
+  stageSlots.forEach(s => { state.assignments[s.id] = null; });
+  renderAllSlots();
+  renderSoundCards();
+  showToast('↺ All tracks cleared');
+}
+
+/* ============================================================
+   SLOT ASSIGNMENT
+   ============================================================ */
+function assignSoundToSlot(slotId, sound) {
+  const slot = stageSlots.find(s => s.id === slotId);
+  if (!slot) return false;
+  if (!slot.accepts.includes(sound._category)) {
+    showToast(`⚠ ${slot.name} doesn't accept this category`, 'warn');
+    return false;
+  }
+  if (state.assignments[slotId] && state.assignments[slotId].id === sound.id) return true;
+  if (state.isPlaying && state.assignments[slotId]) stopSoundForSlot(slotId);
+  state.assignments[slotId] = sound;
+  if (state.isPlaying) playSoundForSlot(slotId);
+  renderSlot(slotId);
+  renderSoundCards();
+  showToast(`${slot.name} ← ${sound.icon} ${sound.name}`);
+  return true;
+}
+function removeSoundFromSlot(slotId) {
+  if (!state.assignments[slotId]) return;
+  if (state.isPlaying) stopSoundForSlot(slotId);
+  const sound = state.assignments[slotId];
+  state.assignments[slotId] = null;
+  renderSlot(slotId);
+  renderSoundCards();
+  showToast(`✕ ${sound.name} removed`);
+}
+
+/* ============================================================
+   DRAG & DROP
+   ============================================================ */
+let draggedSound = null;
+let draggedFromSlot = null;
+
+function onCardDragStart(e) {
+  const card = e.target.closest('.sound-card');
+  if (!card) return;
+  const soundId = card.dataset.soundId;
+  const category = card.dataset.category;
+  const sound = soundLibrary[category].find(s => s.id === soundId);
+  if (!sound) return;
+  if (isSoundAssigned(sound.id, category)) { e.preventDefault(); return; }
+  draggedSound = { ...sound, _category: category };
+  draggedFromSlot = null;
+  card.classList.add('dragging');
+  e.dataTransfer.effectAllowed = 'copy';
+  e.dataTransfer.setData('text/plain', JSON.stringify({ type:'card', soundId, category }));
+}
+function onCardDragEnd(e) {
+  const card = e.target.closest('.sound-card');
+  if (card) card.classList.remove('dragging');
+  draggedSound = null;
+}
+function onBadgeDragStart(e) {
+  e.stopPropagation();
+  const badge = e.target.closest('.sound-badge');
+  if (!badge || !badge.classList.contains('visible')) return;
+  if (!state.assignments[badge.dataset.slot]) return;
+  draggedFromSlot = badge.dataset.slot;
+  draggedSound = null;
+  e.dataTransfer.effectAllowed = 'move';
+  e.dataTransfer.setData('text/plain', JSON.stringify({ type:'badge', slotId:badge.dataset.slot }));
+}
+function onBadgeDragEnd(e) { draggedFromSlot = null; }
+
+function onSlotDragOver(e) {
+  e.preventDefault();
+  const slot = e.target.closest('.char-slot');
+  if (!slot) return;
+  const sound = draggedSound || (draggedFromSlot ? state.assignments[draggedFromSlot] : null);
+  if (!sound) { e.dataTransfer.dropEffect = 'none'; return; }
+  const slotDef = stageSlots.find(s => s.id === slot.dataset.slot);
+  if (!slotDef || !slotDef.accepts.includes(sound._category)) { e.dataTransfer.dropEffect = 'none'; return; }
+  e.dataTransfer.dropEffect = draggedFromSlot ? 'move' : 'copy';
+  slot.classList.add('drag-over');
+}
+function onSlotDragLeave(e) {
+  const slot = e.target.closest('.char-slot');
+  if (slot) slot.classList.remove('drag-over');
+}
+function onSlotDrop(e) {
+  e.preventDefault();
+  const slot = e.target.closest('.char-slot');
+  if (slot) slot.classList.remove('drag-over');
+  if (!slot) return;
+  const slotId = slot.dataset.slot;
+
+  if (draggedSound && !draggedFromSlot) {
+    assignSoundToSlot(slotId, draggedSound);
+  }
+  if (draggedFromSlot) {
+    const sound = state.assignments[draggedFromSlot];
+    if (sound && draggedFromSlot !== slotId) {
+      const cat = sound._category || findSoundCategory(sound);
+      const targetDef = stageSlots.find(s => s.id === slotId);
+      if (targetDef && !targetDef.accepts.includes(cat)) {
+        showToast(`⚠ ${targetDef.name} doesn't accept this category`, 'warn');
+        draggedFromSlot = null;
+        return;
+      }
+      state.assignments[draggedFromSlot] = null;
+      if (state.isPlaying) stopSoundForSlot(draggedFromSlot);
+      renderSlot(draggedFromSlot);
+      assignSoundToSlot(slotId, { ...sound, _category: cat });
+    }
+    draggedFromSlot = null;
+  }
+}
+
+/* Panel accepts returning badges */
+function onPanelDragOver(e) {
+  e.preventDefault();
+  if (draggedFromSlot) {
+    e.dataTransfer.dropEffect = 'move';
+    dom.cardsContainer.style.background = 'rgba(200,160,110,0.04)';
+    dom.cardsContainer.style.borderRadius = 'var(--radius-md)';
+  }
+}
+function onPanelDragLeave(e) { dom.cardsContainer.style.background = ''; }
+function onPanelDrop(e) {
+  e.preventDefault();
+  dom.cardsContainer.style.background = '';
+  if (draggedFromSlot) { removeSoundFromSlot(draggedFromSlot); draggedFromSlot = null; }
+}
+
+document.addEventListener('drop', (e) => {
+  if (!e.target.closest('.char-slot') && !e.target.closest('#soundCardsContainer')) e.preventDefault();
+});
+
+/* ============================================================
+   HELPERS
+   ============================================================ */
+function isSoundAssigned(soundId, category) {
+  return Object.values(state.assignments).some(
+    s => s && s.id === soundId && (s._category === category || findSoundCategory(s) === category)
+  );
+}
+function findSoundCategory(sound) {
+  for (const cat of ['high','med','low']) {
+    if (soundLibrary[cat].some(s => s.id === sound.id)) return cat;
+  }
+  return null;
+}
+function getSoundById(id) {
+  for (const cat of ['high','med','low']) {
+    const found = soundLibrary[cat].find(s => s.id === id);
+    if (found) return { ...found, _category: cat };
+  }
+  return null;
+}
+
+/* ============================================================
+   RENDERING
+   ============================================================ */
+function renderAllSlots() { stageSlots.forEach(s => renderSlot(s.id)); }
+function renderSlot(slotId) {
+  const el = $(`.char-slot[data-slot="${slotId}"]`);
+  if (!el) return;
+  const badge = $('.sound-badge', el);
+  const sound = state.assignments[slotId];
+  if (sound) {
+    const cat = sound._category || findSoundCategory(sound) || '';
+    badge.className = `sound-badge visible ${cat}`;
+    badge.textContent = sound.icon || '♪';
+    badge.draggable = true;
+  } else {
+    badge.className = 'sound-badge';
+    badge.textContent = '';
+    badge.draggable = false;
+  }
+}
+function renderSoundCards() {
+  const container = dom.cardsContainer;
+  const cat = state.activeTab;
+  const sounds = soundLibrary[cat] || [];
+  container.innerHTML = sounds.map(s => {
+    const assigned = isSoundAssigned(s.id, cat);
+    return `<div class="sound-card ${cat}${assigned?' assigned':''}"
+      draggable="${assigned?'false':'true'}"
+      data-sound-id="${s.id}" data-category="${cat}">
+      <span class="card-icon">${s.icon}</span>
+      <span class="card-name">${s.name}</span>
+    </div>`;
+  }).join('');
+  $$('.sound-card', container).forEach(card => {
+    card.addEventListener('dragstart', onCardDragStart);
+    card.addEventListener('dragend', onCardDragEnd);
+  });
+}
+
+/* ============================================================
+   TABS & PRESETS
+   ============================================================ */
+function switchTab(tabName) {
+  state.activeTab = tabName;
+  $$('.panel-tab').forEach(t => t.classList.remove('active'));
+  $(`.panel-tab[data-tab="${tabName}"]`).classList.add('active');
+  renderSoundCards();
+}
+function applyPreset(presetName) {
+  const cfg = presets[presetName];
+  if (!cfg) return;
+  if (state.isPlaying) pause();
+  stageSlots.forEach(s => { state.assignments[s.id] = null; });
+  for (const [slotId, soundId] of Object.entries(cfg)) {
+    const sound = getSoundById(soundId);
+    if (sound) state.assignments[slotId] = sound;
+  }
+  renderAllSlots();
+  renderSoundCards();
+  showToast(`Preset: ${presetName}`);
+}
+
+/* ============================================================
+   RECORDING
+   ============================================================ */
+let mediaRecorder = null;
+let recordedChunks = [];
+async function toggleRecording() {
+  if (state.isRecording) {
+    mediaRecorder.stop();
+    state.isRecording = false;
+    dom.btnRecord.classList.remove('recording');
+    dom.btnRecord.querySelector('.icon').textContent = '⏺';
+    showToast('Exporting…');
+  } else {
+    try {
+      const ctx = getAudioContext();
+      const dest = ctx.createMediaStreamDestination();
+      mediaRecorder = new MediaRecorder(dest.stream, { mimeType: 'audio/webm' });
+      recordedChunks = [];
+      mediaRecorder.ondataavailable = (e) => { if (e.data.size > 0) recordedChunks.push(e.data); };
+      mediaRecorder.onstop = () => {
+        const blob = new Blob(recordedChunks, { type: 'audio/webm' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a'); a.href = url;
+        a.download = `arrangement_${Date.now()}.webm`; a.click();
+        URL.revokeObjectURL(url);
+        recordedChunks = [];
+        showToast('✅ Exported');
+      };
+      mediaRecorder.start();
+      state.isRecording = true;
+      dom.btnRecord.classList.add('recording');
+      dom.btnRecord.querySelector('.icon').textContent = '⏹';
+      showToast('⏺ Recording…');
+      if (!state.isPlaying) play();
+    } catch (err) {
+      console.error('Recording error:', err);
+      showToast('⚠ Recording unavailable', 'warn');
+    }
+  }
+}
+
+/* ============================================================
+   TOAST
+   ============================================================ */
+let toastTimeout = null;
+function showToast(msg, type='') {
+  const t = dom.toast;
+  t.textContent = msg;
+  t.className = 'show ' + type;
+  if (toastTimeout) clearTimeout(toastTimeout);
+  toastTimeout = setTimeout(() => { t.className = ''; }, 2000);
+}
+
+/* ============================================================
+   EVENT BINDINGS
+   ============================================================ */
+dom.btnPlay.addEventListener('click', play);
+dom.btnPause.addEventListener('click', pause);
+dom.btnClear.addEventListener('click', clearAll);
+dom.btnRecord.addEventListener('click', toggleRecording);
+
+$$('.panel-tab').forEach(tab => tab.addEventListener('click', () => switchTab(tab.dataset.tab)));
+$$('.preset-btn').forEach(btn => btn.addEventListener('click', () => applyPreset(btn.dataset.preset)));
+
+function bindSlotDropEvents() {
+  $$('.char-slot').forEach(slot => {
+    slot.addEventListener('dragover', onSlotDragOver);
+    slot.addEventListener('dragleave', onSlotDragLeave);
+    slot.addEventListener('drop', onSlotDrop);
+  });
+}
+function bindBadgeEvents() {
+  $$('.sound-badge').forEach(badge => {
+    badge.addEventListener('dragstart', onBadgeDragStart);
+    badge.addEventListener('dragend', onBadgeDragEnd);
+  });
+}
+dom.cardsContainer.addEventListener('dragover', onPanelDragOver);
+dom.cardsContainer.addEventListener('dragleave', onPanelDragLeave);
+dom.cardsContainer.addEventListener('drop', onPanelDrop);
+
+document.addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'INPUT') return;
+  switch (e.code) {
+    case 'Space': e.preventDefault(); state.isPlaying ? pause() : play(); break;
+    case 'KeyC': if (!e.ctrlKey && !e.metaKey) clearAll(); break;
+    case 'KeyR': if (!e.ctrlKey && !e.metaKey) toggleRecording(); break;
+  }
+});
+
+/* ============================================================
+   INIT
+   ============================================================ */
+async function init() {
+  // Splash: wait for user to click Enter, then start
+  const splash = document.getElementById('splash');
+  const btnStart = document.getElementById('btnStart');
+
+  bindSlotDropEvents();
+  renderSoundCards();
+  renderAllSlots();
+  bindBadgeEvents();
+  // Preload audio in background
+  preloadAllAudio();
+
+  // On Enter click: hide splash, init audio context
+  btnStart.addEventListener('click', () => {
+    getAudioContext(); // unlock audio on user gesture
+    splash.classList.add('hidden');
+    console.log('Loop Studio ready — drag cards onto the stage line to arrange');
+  });
+}
+init();
+</script>
+
+</body>
+</html>
